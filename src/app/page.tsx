@@ -13,7 +13,7 @@ export default function HomePage() {
         </h1>
         <p className="mx-auto max-w-2xl text-lg text-zinc-600 dark:text-zinc-400">
           全面掌握 Claude Code 的快捷键和提示词，提升你的开发效率。
-          浏览 115 条快捷键命令和 324 条系统提示词。
+          浏览 130+ 条快捷键命令和 310+ 条系统提示词。
         </p>
       </section>
 
@@ -36,7 +36,7 @@ export default function HomePage() {
           </p>
           <div className="flex items-center gap-4 text-sm">
             <span className="rounded-full bg-zinc-900 px-3 py-1 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
-              115 条快捷键
+              130+ 条快捷键
             </span>
             <span className="text-zinc-500">14 个分类</span>
           </div>
@@ -55,13 +55,13 @@ export default function HomePage() {
             提示词库
           </h2>
           <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-            探索 Claude Code 内置的 324 条系统提示词，了解其行为逻辑和工具定义。
+            探索 Claude Code 内置的 310+ 条系统提示词，了解其行为逻辑和工具定义。
           </p>
           <div className="flex items-center gap-4 text-sm">
             <span className="rounded-full bg-amber-600 px-3 py-1 font-medium text-white dark:bg-amber-500 dark:text-zinc-900">
-              324 条提示词
+              310+ 条提示词
             </span>
-            <span className="text-zinc-500">57 个源文件</span>
+            <span className="text-zinc-500">50 个源文件</span>
           </div>
         </Link>
       </section>

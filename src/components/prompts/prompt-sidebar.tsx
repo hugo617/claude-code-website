@@ -1,15 +1,9 @@
 import { cn } from '@/lib/utils'
 
 interface PromptSidebarProps {
-  categories: { slug: string; name: string; _count?: { prompts: number } }[]
+  categories: { slug: string; name: string }[]
   activeCategory: string | null
   onSelectCategory: (slug: string | null) => void
-}
-
-const categoryLabels: Record<string, string> = {
-  system: '系统级',
-  service: '服务级',
-  tool: '工具级',
 }
 
 export function PromptSidebar({ categories, activeCategory, onSelectCategory }: PromptSidebarProps) {
@@ -39,10 +33,7 @@ export function PromptSidebar({ categories, activeCategory, onSelectCategory }: 
                 : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800',
             )}
           >
-            {categoryLabels[cat.slug] || cat.name}
-            {cat._count && (
-              <span className="ml-1.5 text-xs opacity-60">({cat._count.prompts})</span>
-            )}
+            {cat.name}
           </button>
         ))}
       </div>

@@ -4,7 +4,10 @@ export function cn(...inputs: ClassValue[]) {
   return clsx(inputs)
 }
 
-export function debounce<T extends (...args: Parameters<T>) => void>(
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyFunction = (...args: any[]) => any
+
+export function debounce<T extends AnyFunction>(
   fn: T,
   delay: number,
 ): (...args: Parameters<T>) => void {

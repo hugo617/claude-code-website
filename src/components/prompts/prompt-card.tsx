@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { PROMPT_CATEGORY_LABELS, PROMPT_CATEGORY_VARIANTS } from '@/lib/constants'
 
 interface PromptCardProps {
   prompt: {
@@ -13,18 +14,6 @@ interface PromptCardProps {
   }
 }
 
-const categoryLabels: Record<string, string> = {
-  SYSTEM: '系统级',
-  SERVICE: '服务级',
-  TOOL: '工具级',
-}
-
-const categoryColors: Record<string, 'default' | 'secondary' | 'accent'> = {
-  SYSTEM: 'default',
-  SERVICE: 'secondary',
-  TOOL: 'accent',
-}
-
 export function PromptCard({ prompt }: PromptCardProps) {
   const [expanded, setExpanded] = useState(false)
   const isLong = prompt.content.length > 200
@@ -36,8 +25,8 @@ export function PromptCard({ prompt }: PromptCardProps) {
     <div className="rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:border-zinc-300 hover:shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={categoryColors[prompt.promptCategory]}>
-            {categoryLabels[prompt.promptCategory]}
+          <Badge variant={PROMPT_CATEGORY_VARIANTS[prompt.promptCategory]}>
+            {PROMPT_CATEGORY_LABELS[prompt.promptCategory]}
           </Badge>
           {prompt.hasPlaceholders && <Badge variant="outline">含占位符</Badge>}
           {prompt.sourceFile && (

@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PromptCard } from '@/components/prompts/prompt-card'
 import { PromptSidebar } from '@/components/prompts/prompt-sidebar'
+import { debounce } from '@/lib/utils'
 
 interface PromptTag {
   id: number
@@ -30,49 +31,80 @@ interface PromptCategory {
 }
 
 const categoryDefinitions: PromptCategory[] = [
-  { slug: 'system', name: '系统级', _count: { prompts: 0 } },
-  { slug: 'service', name: '服务级', _count: { prompts: 0 } },
-  { slug: 'tool', name: '工具级', _count: { prompts: 0 } },
+  { slug: 'system', name: '系统级' },
+  { slug: 'service', name: '服务级' },
+  { slug: 'tool', name: '工具级' },
 ]
 
 export default function PromptsPage() {
   const [prompts, setPrompts] = useState<Prompt[]>([])
-  const [categories, setCategories] = useState<PromptCategory[]>(categoryDefinitions)
+  const [categories] = useState<PromptCategory[]>(categoryDefinitions)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
-  const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
 
-  const fetchPrompts = useCallback(async () => {
-    setLoading(true)
-    const params = new URLSearchParams()
-    if (activeCategory) params.set('category', activeCategory)
-    if (search) params.set('search', search)
-    params.set('page', String(page))
-    params.set('limit', '20')
+  // Raw search input
+  const [rawSearch, setRawSearch] = useState('')
+  // Debounced search
+  const [search, setSearch] = useState('')
 
-    try {
-      const res = await fetch(`/api/prompts?${params}`)
-      if (res.ok) {
-        const data = await res.json()
-        setPrompts(data.data ?? [])
-        setTotal(data.meta?.total ?? 0)
-        setTotalPages(data.meta?.totalPages ?? 1)
-      }
-    } finally {
-      setLoading(false)
+  const debouncedSetSearch = useRef(debounce((value: string) => {
+    setSearch(value)
+  }, 300)).current
+
+  const handleSearchChange = useCallback((value: string) => {
+    setRawSearch(value)
+    debouncedSetSearch(value)
+  }, [debouncedSetSearch])
+
+  // Track filter changes for page reset
+  const prevFiltersRef = useRef({ activeCategory, search })
+
+  useEffect(() => {
+    const prev = prevFiltersRef.current
+    if (prev.activeCategory !== activeCategory || prev.search !== search) {
+      setPage(1)
+      prevFiltersRef.current = { activeCategory, search }
     }
-  }, [activeCategory, search, page])
-
-  useEffect(() => {
-    fetchPrompts()
-  }, [fetchPrompts])
-
-  useEffect(() => {
-    setPage(1)
   }, [activeCategory, search])
+
+  // Fetch prompts
+  useEffect(() => {
+    let cancelled = false
+
+    async function fetchPrompts() {
+      setLoading(true)
+      setError(null)
+      const params = new URLSearchParams()
+      if (activeCategory) params.set('category', activeCategory)
+      if (search) params.set('search', search)
+      params.set('page', String(page))
+      params.set('limit', '20')
+
+      try {
+        const res = await fetch(`/api/prompts?${params}`)
+        if (cancelled) return
+        if (res.ok) {
+          const data = await res.json()
+          setPrompts(data.data ?? [])
+          setTotal(data.meta?.total ?? 0)
+          setTotalPages(data.meta?.totalPages ?? 1)
+        } else {
+          setError('请求失败，请重试')
+        }
+      } catch {
+        if (!cancelled) setError('网络错误，请重试')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    fetchPrompts()
+    return () => { cancelled = true }
+  }, [activeCategory, search, page])
 
   // Group prompts by source file
   const groupedPrompts = prompts.reduce<Record<string, Prompt[]>>((acc, p) => {
@@ -105,8 +137,8 @@ export default function PromptsPage() {
           <div className="mb-6">
             <Input
               placeholder="搜索提示词内容或源文件..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={rawSearch}
+              onChange={(e) => handleSearchChange(e.target.value)}
               icon={
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -116,7 +148,9 @@ export default function PromptsPage() {
           </div>
 
           {/* Results */}
-          {loading ? (
+          {error ? (
+            <EmptyState title="加载失败" description={error} />
+          ) : loading ? (
             <div className="space-y-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <Skeleton key={i} className="h-40 rounded-xl" />

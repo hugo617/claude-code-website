@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ShortcutCard } from '@/components/shortcuts/shortcut-card'
 import { CategoryTabs } from '@/components/shortcuts/category-tabs'
 import { TypeFilter } from '@/components/shortcuts/type-filter'
+import { debounce } from '@/lib/utils'
 
 interface Shortcut {
   id: number
@@ -31,61 +32,96 @@ export default function ShortcutsPage() {
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
   const [activeType, setActiveType] = useState<'ALL' | 'KEYBOARD' | 'SLASH_COMMAND'>('ALL')
-  const [search, setSearch] = useState('')
-  const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
 
+  // Raw search input (updates immediately for UX)
+  const [rawSearch, setRawSearch] = useState('')
+  // Debounced search (triggers API calls)
+  const [search, setSearch] = useState('')
+
+  // Debounce raw search input
+  const debouncedSetSearch = useRef(debounce((value: string) => {
+    setSearch(value)
+  }, 300)).current
+
+  const handleSearchChange = useCallback((value: string) => {
+    setRawSearch(value)
+    debouncedSetSearch(value)
+  }, [debouncedSetSearch])
+
+  // Track filter state for page reset
+  const prevFiltersRef = useRef({ activeCategory, activeType, search })
+
+  // Fetch categories on mount
   useEffect(() => {
     async function fetchCategories() {
-      const res = await fetch('/api/shortcuts?limit=1')
-      if (res.ok) {
-        const data = await res.json()
-        // Fetch categories separately from all shortcuts
-      }
-      const catRes = await fetch('/api/shortcuts?limit=200')
-      if (catRes.ok) {
-        const catData = await catRes.json()
-        const cats = Array.from(
-          new Map(catData.data?.map((s: Shortcut) => [s.category.slug, s.category]) ?? []).values(),
-        ) as Category[]
-        setCategories(cats)
+      try {
+        const res = await fetch('/api/shortcuts/categories')
+        if (res.ok) {
+          const data = await res.json()
+          setCategories(data.data ?? [])
+        }
+      } catch {
+        // Categories are non-critical, fail silently
       }
     }
     fetchCategories()
   }, [])
 
-  const fetchShortcuts = useCallback(async () => {
-    setLoading(true)
-    const params = new URLSearchParams()
-    if (activeCategory) params.set('category', activeCategory)
-    if (activeType !== 'ALL') params.set('type', activeType)
-    if (search) params.set('search', search)
-    params.set('page', String(page))
-    params.set('limit', '30')
+  // Single fetch effect: detect filter changes to reset page
+  useEffect(() => {
+    const prev = prevFiltersRef.current
+    const filtersChanged =
+      prev.activeCategory !== activeCategory ||
+      prev.activeType !== activeType ||
+      prev.search !== search
 
-    try {
-      const res = await fetch(`/api/shortcuts?${params}`)
-      if (res.ok) {
-        const data = await res.json()
-        setShortcuts(data.data ?? [])
-        setTotal(data.meta?.total ?? 0)
-        setTotalPages(data.meta?.totalPages ?? 1)
-      }
-    } finally {
-      setLoading(false)
+    if (filtersChanged) {
+      setPage(1)
+      prevFiltersRef.current = { activeCategory, activeType, search }
     }
-  }, [activeCategory, activeType, search, page])
-
-  useEffect(() => {
-    fetchShortcuts()
-  }, [fetchShortcuts])
-
-  useEffect(() => {
-    setPage(1)
   }, [activeCategory, activeType, search])
+
+  // Fetch shortcuts whenever filters or page change
+  useEffect(() => {
+    let cancelled = false
+
+    async function fetchShortcuts() {
+      setLoading(true)
+      setError(null)
+      const params = new URLSearchParams()
+      if (activeCategory) params.set('category', activeCategory)
+      if (activeType !== 'ALL') params.set('type', activeType)
+      if (search) params.set('search', search)
+      params.set('page', String(page))
+      params.set('limit', '30')
+
+      try {
+        const res = await fetch(`/api/shortcuts?${params}`)
+        if (cancelled) return
+        if (res.ok) {
+          const data = await res.json()
+          setShortcuts(data.data ?? [])
+          setTotal(data.meta?.total ?? 0)
+          setTotalPages(data.meta?.totalPages ?? 1)
+        } else {
+          setError('请求失败，请重试')
+        }
+      } catch {
+        if (!cancelled) setError('网络错误，请重试')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    fetchShortcuts()
+    return () => { cancelled = true }
+  }, [activeCategory, activeType, search, page])
 
   return (
     <div>
@@ -100,8 +136,8 @@ export default function ShortcutsPage() {
       <div className="mb-6">
         <Input
           placeholder="搜索快捷键、命令或描述..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={rawSearch}
+          onChange={(e) => handleSearchChange(e.target.value)}
           icon={
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -125,7 +161,9 @@ export default function ShortcutsPage() {
       </div>
 
       {/* Results */}
-      {loading ? (
+      {error ? (
+        <EmptyState title="加载失败" description={error} />
+      ) : loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-32 rounded-xl" />

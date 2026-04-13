@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     }
 
     const { category, search, type, page, limit } = parsed.data
+    const safeLimit = Math.max(1, limit)
 
     const where: Record<string, unknown> = {}
 
@@ -47,8 +48,8 @@ export async function GET(request: NextRequest) {
           },
         },
         orderBy: { id: 'asc' },
-        skip: (page - 1) * limit,
-        take: limit,
+        skip: (page - 1) * safeLimit,
+        take: safeLimit,
       }),
       prisma.shortcut.count({ where }),
     ])
@@ -59,8 +60,8 @@ export async function GET(request: NextRequest) {
       meta: {
         total,
         page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+        limit: safeLimit,
+        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
       },
     })
   } catch (error) {
