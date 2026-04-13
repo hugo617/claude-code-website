@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ContentType {
+  SHORTCUT
+  PROMPT
+}
+
+enum ShortcutType {
+  KEYBOARD
+  SLASH_COMMAND
+}
+
+enum PromptCategoryType {
+  SYSTEM
+  SERVICE
+  TOOL
+}
+
+model Category {
+  id          Int          @id @default(autoincrement())
+  slug        String       @unique
+  name        String
+  nameEn      String?
+  contentType ContentType
+  sortOrder   Int          @default(0)
+  shortcuts   Shortcut[]
+  prompts     Prompt[]
+
+  @@map("categories")
+}
+
+model Shortcut {
+  id          Int          @id @default(autoincrement())
+  name        String
+  nameEn      String?
+  description String?
+  type        ShortcutType
+  keys        String?
+  command     String?
+  platform    String       @default("all")
+  vimMode     Boolean      @default(false)
+  categoryId  Int
+  category    Category     @relation(fields: [categoryId], references: [id])
+
+  @@map("shortcuts")
+}
+
+model Prompt {
+  id              Int              @id @default(autoincrement())
+  sourceFile      String?
+  fragmentIndex   Int              @default(0)
+  promptCategory  PromptCategoryType
+  content         String
+  hasPlaceholders Boolean          @default(false)
+  categoryId      Int
+  category        Category         @relation(fields: [categoryId], references: [id])
+  tags            PromptTag[]
+
+  @@map("prompts")
+}
+
+model Tag {
+  id      Int         @id @default(autoincrement())
+  name    String      @unique
+  slug    String      @unique
+  prompts PromptTag[]
+
+  @@map("tags")
+}
+
+model PromptTag {
+  promptId Int
+  tagId    Int
+  prompt   Prompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([promptId, tagId])
+  @@map("prompt_tags")
+}
